@@ -4,7 +4,9 @@ import { CreatorRequestsPanel } from './social/CreatorRequests';
 import { Shield, Users, UserPlus, Search, Trash2, Key, AlertTriangle, RefreshCw } from 'lucide-react';
 
 export const AdminDashboardView: React.FC = () => {
-  const [adminKey, setAdminKey] = useState(localStorage.getItem('adminKey') || '');
+  // The service-role key is never saved in the browser; clear any old saved copy.
+  const [adminKey, setAdminKey] = useState('');
+  useEffect(() => { try { localStorage.removeItem('adminKey'); } catch {} }, []);
   const [users, setUsers] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +94,6 @@ export const AdminDashboardView: React.FC = () => {
   const saveKey = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
     setAdminKey(val);
-    localStorage.setItem('adminKey', val);
   };
 
   return (

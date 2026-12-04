@@ -4,12 +4,14 @@ import { GlassCard } from "./GlassCard";
 import { NeonButton } from "./NeonButton";
 import { NotificationItem } from "../types";
 import { mockNotifications } from "../data";
+import { useAuth } from "../contexts/AuthContext";
 
 interface WalletSettingsProps {
   onNotify: (title: string, desc: string) => void;
 }
 
 export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) => {
+  const { user, profile, isStaff } = useAuth();
   const [innerTab, setInnerTab] = useState<"wallet" | "settings" | "notifications" | "admin">("wallet");
   
   // Wallet states
@@ -29,19 +31,14 @@ export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) 
   ]);
 
   const handleWithdrawal = () => {
-    if (balance <= 0) return;
-    setWithdrawing(true);
-    setTimeout(() => {
-      onNotify("Stripe Withdrawal Dispatched!", `Withdrawal of $${balance.toFixed(2)} has been funneled securely to your connected Stripe account.`);
-      setBalance(0);
-      setWithdrawing(false);
-    }, 1500);
+    // Payouts are not connected to Stripe yet. Don't pretend money moved.
+    onNotify("Payouts aren't live yet", "Stripe payouts are coming soon. No money has been moved.");
   };
 
-  const handleBuyCoins = (coinsAmt: number, priceAmt: number) => {
-    setCoinCount(prev => prev + coinsAmt);
-    onNotify("Coins Credited Successfully!", `Purchased ${coinsAmt} Ecosystem Coins. Balance updated instantly!`);
-  };
+  const handleBuyCoins = (_coinsAmt: number, _priceAmt: number) => {
+    // Coin purchases need Stripe checkout; until then nothing is charged or credited.
+    onNotify("Coin packs coming soon", "Payments aren't live yet, so nothing was charged or added.");
+  };;
 
   const handleApproveCreator = (creatorName: string) => {
     setCreatorApprovals(prev => prev.map(c => c.name === creatorName ? { ...c, status: "approved" } : c));
@@ -62,7 +59,7 @@ export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) 
           { id: "wallet", label: "Ledger & Wallet", icon: <Wallet className="w-4 h-4" /> },
           { id: "settings", label: "Account Options", icon: <Settings className="w-4 h-4" /> },
           { id: "notifications", label: "System Events", icon: <Bell className="w-4 h-4" /> },
-          { id: "admin", label: "Admin Telemetry", icon: <ShieldAlert className="w-4 h-4" /> }
+          ...(isStaff ? [{ id: "admin", label: "Admin Telemetry", icon: <ShieldAlert className="w-4 h-4" /> }] : [])
         ].map((btn) => (
           <button
             key={btn.id}
@@ -127,7 +124,7 @@ export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) 
                 {withdrawing ? (
                   <RefreshCw className="w-4 h-4 animate-spin mr-1 text-black" />
                 ) : null}
-                {withdrawing ? "Processing securely..." : "Payout Entire Balance via Stripe"}
+                {withdrawing ? "Processing securely..." : "Payouts via Stripe (coming soon)"}
               </NeonButton>
             </div>
           </GlassCard>
@@ -186,7 +183,7 @@ export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) 
                 <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-mono block mb-1.5">Registered Identity Handle</label>
                 <input
                   type="text"
-                  defaultValue="SilverFoxx"
+                  value={profile?.handle ? `@${profile.handle}` : ""}
                   className="w-full bg-zinc-900 border border-white/5 rounded-xl px-4 py-2.5 text-xs text-white"
                   readOnly
                 />
@@ -196,28 +193,23 @@ export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) 
                 <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-mono block mb-1.5">Registered Email</label>
                 <input
                   type="email"
-                  defaultValue="silverfoxx@gmail.com"
+                  value={user?.email || ""}
                   className="w-full bg-zinc-900 border border-white/5 rounded-xl px-4 py-2.5 text-xs text-white"
                   readOnly
                 />
               </div>
 
               <div>
-                <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-mono block mb-1.5">Ecosystem Role switcher</label>
-                <div className="flex gap-2.5 mt-1.5">
-                  <div className="flex-1 bg-teal-500/10 text-teal-400 border border-teal-500/25 rounded-xl p-3.5 text-left cursor-pointer font-bold">
-                    🛡 Creator Node Active
-                  </div>
-                  <div className="flex-1 bg-zinc-900/60 text-zinc-500 border border-transparent rounded-xl p-3.5 text-left cursor-not-allowed">
-                    Subscriber Fan
-                  </div>
+                <label className="text-[10px] text-zinc-500 uppercase tracking-widest font-mono block mb-1.5">Account Role</label>
+                <div className="w-full bg-zinc-900 border border-white/5 rounded-xl px-4 py-2.5 text-xs text-white capitalize">
+                  {profile?.role || "fan"}
                 </div>
               </div>
             </div>
 
             <div className="pt-4 border-t border-white/5 flex justify-end">
-              <NeonButton variant="teal" size="sm" onClick={() => onNotify("Profile Saved", "Your account values are secured.")}>
-                Apply Settings Changes
+              <NeonButton variant="teal" size="sm" onClick={() => onNotify("Edit on My Profile", "Change your name, username and photos from the My Profile page.")}>
+                How to edit
               </NeonButton>
             </div>
           </GlassCard>
@@ -258,7 +250,7 @@ export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) 
         </div>
       )}
 
-      {innerTab === "admin" && (
+      {innerTab === "admin" && isStaff && (
         <div className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             

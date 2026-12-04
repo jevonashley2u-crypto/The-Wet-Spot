@@ -79,7 +79,7 @@ export const MarketplaceView: React.FC<MarketplaceViewProps> = ({ onNotify }) =>
                   <div className="flex justify-between items-center pt-4 border-t border-white/10 mt-auto">
                      <div className="text-2xl font-bold font-mono text-pink-400">${prod.price}</div>
                      <button 
-                       onClick={() => onNotify("Asset Acquired", `${prod.title} has been transferred to your vault.`)}
+                       onClick={() => onNotify("Marketplace coming soon", `Purchases aren't live yet, so ${prod.title} wasn't charged or added.`)}
                        className="px-6 py-2 bg-pink-500/20 text-pink-300 border border-pink-500/50 font-bold rounded-xl hover:bg-pink-500 hover:text-white transition-all shadow-[0_0_15px_rgba(236,72,153,0.3)] hover:shadow-[0_0_25px_rgba(236,72,153,0.6)]"
                      >
                        Acquire Asset

@@ -3,7 +3,20 @@ import { motion } from "motion/react";
 import { Users, Link as LinkIcon, Gift, ArrowRight, ShieldCheck, Crown, Hexagon } from "lucide-react";
 import { HoloCard } from "./HoloCard";
 
+import { useAuth } from "../contexts/AuthContext";
 export const ReferralHubView: React.FC = () => {
+  const { profile } = useAuth();
+  const inviteLink = `https://www.thewetspot.space/?ref=${profile?.handle || ""}`;
+  const [copied, setCopied] = React.useState(false);
+  const copyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt("Copy your invite link:", inviteLink);
+    }
+  };
   const [activeTab, setActiveTab] = useState<"fan" | "creator">("fan");
 
   const fanMilestones = [
@@ -52,9 +65,9 @@ export const ReferralHubView: React.FC = () => {
                 <p className="text-zinc-400 text-sm mb-6">Share this link. When someone joins and makes a purchase, you both get rewarded.</p>
                 
                 <div className="flex items-center gap-2 bg-zinc-950 p-2 rounded-xl border border-white/10">
-                  <div className="flex-1 font-mono text-teal-300 text-sm pl-4">wetspot.app/join/neo-00492-x</div>
-                  <button className="bg-white text-black px-6 py-2 rounded-lg font-bold flex items-center gap-2 hover:bg-teal-400 transition-colors">
-                    <LinkIcon className="w-4 h-4" /> Copy Link
+                  <div className="flex-1 font-mono text-teal-300 text-sm pl-4 truncate">{inviteLink.replace("https://","")}</div>
+                  <button onClick={copyInvite} className="bg-white text-black px-6 py-2 rounded-lg font-bold flex items-center gap-2 hover:bg-teal-400 transition-colors">
+                    <LinkIcon className="w-4 h-4" /> {copied ? "Copied!" : "Copy Link"}
                   </button>
                 </div>
               </div>
