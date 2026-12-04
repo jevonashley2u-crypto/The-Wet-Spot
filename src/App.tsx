@@ -78,10 +78,10 @@ function AppContent() {
     }, 4500);
   };
 
-  const selectAndOpenCreator = (creator: Creator) => {
-    setSelectedCreatorProfile(creator);
-    setCurrentPage("profile");
-    dispatchNotification("Ecosystem Transition", `Entering Profile for @${creator.handle}`);
+  // The home page shows sample creators; send people to the real feed
+  // instead of a sample profile that never matched the creator they clicked.
+  const selectAndOpenCreator = (_creator: Creator) => {
+    setCurrentPage("discovery");
   };
 
   const handleShare = (creator: Creator) => {
