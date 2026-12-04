@@ -78,6 +78,9 @@ async def capture_private_room_funds(fan_id: str, creator_id: str, minutes_used:
     Captures the funds from a fan after a 1-on-1 private room session ends.
     Uses Stripe to capture the exact amount based on the minutes spent.
     """
+    # Turned off until payments launch: this endpoint has no login check, so anyone
+    # could write fake transactions. Re-enable only behind a verified user session.
+    raise HTTPException(status_code=501, detail="Private room billing is not live yet.")
     total_cost = minutes_used * price_per_minute
     
     if supabase_admin:
@@ -106,6 +109,8 @@ async def create_checkout_session(user_id: str, amount_usd: int):
     """
     Creates a Stripe Checkout session for a Fan adding funds or subscribing.
     """
+    # Turned off until payments launch (no login check yet).
+    raise HTTPException(status_code=501, detail="Payments are not live yet.")
     try:
         session = stripe.checkout.Session.create(
             payment_method_types=['card'],

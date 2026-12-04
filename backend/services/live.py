@@ -6,8 +6,8 @@ router = APIRouter(prefix="/api/v1/live", tags=["Live Streaming"])
 
 # Read LiveKit API Key and Secret
 # Use placeholders if not provided so the server boots successfully
-LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY", "devkey")
-LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET", "secret")
+LIVEKIT_API_KEY = os.getenv("LIVEKIT_API_KEY")
+LIVEKIT_API_SECRET = os.getenv("LIVEKIT_API_SECRET")
 
 @router.get("/token")
 async def get_livekit_token(
@@ -20,6 +20,9 @@ async def get_livekit_token(
     Creators have permission to publish (broadcast) to the room.
     Fans only have permission to subscribe (watch).
     """
+    if not LIVEKIT_API_KEY or not LIVEKIT_API_SECRET:
+        # Never sign tokens with a default secret.
+        raise HTTPException(status_code=503, detail="Live streaming is not configured yet.")
     try:
         # Define permissions based on role
         grant = api.VideoGrant(
