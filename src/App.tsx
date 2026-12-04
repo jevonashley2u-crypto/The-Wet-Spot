@@ -56,7 +56,9 @@ function AppContent() {
   const [creatorPageId, setCreatorPageId] = useState<string | null>(null);
   const [messagePartnerId, setMessagePartnerId] = useState<string | null>(null);
   const [previousPage, setPreviousPage] = useState<PageID>("discovery");
-  const [currentPage, setCurrentPage] = useState<PageID>("landing");
+  // A link back from ticket checkout (?live=<show id>) opens the Live page.
+  const [currentPage, setCurrentPage] = useState<PageID>(() =>
+    new URLSearchParams(window.location.search).has("live") ? "livestream" : "landing");
   const [selectedCreatorProfile, setSelectedCreatorProfile] = useState<Creator>(mockCreators[0]);
   
   // Custom notifications alert banner state
