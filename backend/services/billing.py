@@ -39,6 +39,15 @@ async def stripe_webhook(request: Request):
     # Handle the event
     if event['type'] == 'checkout.session.completed':
         session = event['data']['object']
+
+        # Paid live show ticket
+        meta = session.get('metadata') or {}
+        if meta.get('kind') == 'live_ticket':
+            if not supabase_admin:
+                raise HTTPException(status_code=500, detail="Supabase admin not configured")
+            from services.live import record_live_ticket
+            record_live_ticket(supabase_admin, meta, session.get('payment_intent') or session.get('id'))
+            return {"status": "success"}
         
         # Security: Process fulfillment entirely backend-side!
         user_id = session.get('metadata', {}).get('user_id')
