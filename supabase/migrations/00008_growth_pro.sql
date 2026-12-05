@@ -35,8 +35,8 @@ create policy platform_payments_select on public.platform_payments
 
 create or replace function public.has_growth_pro(uid uuid default auth.uid())
 returns boolean language sql stable security definer set search_path = public as $$
-  select public.is_staff_user(uid)
-      or exists (select 1 from public.growth_pro g
+  -- Paid members only (owners included), so the AI bill is always covered by Growth Pro payments.
+  select exists (select 1 from public.growth_pro g
                   where g.user_id = uid and g.status in ('active','canceled') and g.current_period_end > now());
 $$;
 
