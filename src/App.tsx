@@ -28,6 +28,9 @@ import { CreatorPageView } from "./components/social/CreatorPageView";
 import { MessagesView } from "./components/social/MessagesView";
 import { AdminDashboardView } from "./components/AdminDashboardView";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
+import { AgeGate } from "./components/legal/AgeGate";
+import { LegalPage } from "./components/legal/LegalPage";
+import { legalSlugFromPath } from "./lib/site";
 
 import { Creator } from "./types";
 import { mockCreators, mockSocialProofEvents } from "./data";
@@ -97,18 +100,12 @@ function AppContent() {
         ? <img src={profile.avatar_url} alt="" className="w-5 h-5 rounded-full object-cover" />
         : <UserCircle className="w-5 h-5" /> },
     { id: "create", label: "Create Post", icon: <PlusSquare className="w-5 h-5 text-teal-300" />, creatorOnly: true },
-    { id: "landing", label: "Pioneer Hub", icon: <Sparkles className="w-5 h-5" /> },
+    { id: "landing", label: "Home", icon: <Sparkles className="w-5 h-5" /> },
     { id: "discovery", label: "Feed", icon: <Compass className="w-5 h-5" /> },
     { id: "messages", label: "Messages", icon: <MessageSquare className="w-5 h-5" /> },
-    { id: "livestream", label: "Livestream Hub", icon: <Radio className="w-5 h-5" /> },
-    { id: "marketplace", label: "Marketplace Node", icon: <ShoppingBag className="w-5 h-5" /> },
-    { id: "dashboard", label: "Creator Studio", icon: <LayoutDashboard className="w-5 h-5" /> },
+    { id: "livestream", label: "Live", icon: <Radio className="w-5 h-5" /> },
     { id: "ai-suite", label: "Growth Pro AI", icon: <Brain className="w-5 h-5 text-teal-400" /> },
-    { id: "gamification", label: "Milestones & Rewards", icon: <Trophy className="w-5 h-5 text-yellow-400" /> },
-    { id: "referral", label: "Growth Hub", icon: <Network className="w-5 h-5 text-pink-400" /> },
-    { id: "community", label: "Community Engine", icon: <Users className="w-5 h-5 text-emerald-400" /> },
-    { id: "analytics", label: "Ecosystem Analytics", icon: <BarChart3 className="w-5 h-5" /> },
-    { id: "wallet-settings", label: "Credentials & Ledger", icon: <Wallet className="w-5 h-5" /> },
+    { id: "wallet-settings", label: "Earnings & Settings", icon: <Wallet className="w-5 h-5" /> },
     { id: "admin", label: "Platform Admin", icon: <Shield className="w-5 h-5 text-red-500" />, staffOnly: true }
   ];
   // Admin tools are only shown to the owner and partner.
@@ -259,9 +256,9 @@ function AppContent() {
             className="w-full min-h-full"
           >
             {currentPage === "landing" && (
-              <LandingView 
+              <LandingView
                 onExplore={() => handleNavClick("discovery")}
-                onSelectCreator={selectAndOpenCreator}
+                onOpenCreator={openCreatorPage}
               />
             )}
 
@@ -418,9 +415,14 @@ function AppContent() {
 }
 
 export default function App() {
+  // Legal and safety pages are public: no age screen, no sign-in.
+  const legal = typeof window !== "undefined" ? legalSlugFromPath(window.location.pathname) : null;
+  if (legal) return <LegalPage slug={legal} />;
   return (
-    <AuthProvider>
-      <AppContent />
-    </AuthProvider>
+    <AgeGate>
+      <AuthProvider>
+        <AppContent />
+      </AuthProvider>
+    </AgeGate>
   );
 }
