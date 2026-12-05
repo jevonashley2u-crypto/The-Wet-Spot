@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Crown, Gift, Loader2, MessageSquare, Shield, UserCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, Crown, Gift, Grid3x3, List, Loader2, Lock, MessageSquare, Play, Shield, UserCheck, UserPlus } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { money, startPurchase, toCents } from '../../lib/pay';
 import { useAuth } from '../../contexts/AuthContext';
@@ -28,6 +28,7 @@ export const CreatorPageView: React.FC<CreatorPageViewProps> = ({ creatorId, onB
   const [subscribed, setSubscribed] = useState(false);
   const [chatPassUntil, setChatPassUntil] = useState<string | null>(null);
   const [paying, setPaying] = useState<string | null>(null);
+  const [view, setView] = useState<'posts' | 'media'>('posts');
 
   const loadMoney = useCallback(async () => {
     if (!user || creatorId === user.id) return;
@@ -198,7 +199,39 @@ export const CreatorPageView: React.FC<CreatorPageViewProps> = ({ creatorId, onB
 
       <div className="mt-4"><ErrorNote message={error} /></div>
 
-      <div className="mt-5 grid gap-5">
+      <div className="mt-5 flex gap-2">
+        <button onClick={() => setView('posts')} className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border ${view === 'posts' ? 'bg-teal-500 text-black border-teal-400' : 'bg-black/60 text-zinc-300 border-white/15'}`}>
+          <List className="w-4 h-4" /> Posts
+        </button>
+        <button onClick={() => setView('media')} className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold border ${view === 'media' ? 'bg-teal-500 text-black border-teal-400' : 'bg-black/60 text-zinc-300 border-white/15'}`}>
+          <Grid3x3 className="w-4 h-4" /> Media
+        </button>
+      </div>
+
+      {view === 'media' && posts && (
+        <div className="mt-4 grid grid-cols-3 gap-1.5">
+          {posts.filter((p) => p.media_type !== 'text').length === 0 && (
+            <Panel className="col-span-3 p-8 text-center text-zinc-400 text-sm">No photos or videos yet.</Panel>
+          )}
+          {posts.filter((p) => p.media_type !== 'text').map((p) => (
+            <button key={p.id} onClick={() => { setView('posts'); setTimeout(() => document.getElementById(`post-${p.id}`)?.scrollIntoView({ behavior: 'smooth' }), 50); }}
+              className="relative aspect-square rounded-xl overflow-hidden bg-zinc-900 border border-white/10">
+              {p.mediaUrl ? (
+                p.media_type === 'video' || p.media_type === 'video360'
+                  ? <video src={p.mediaUrl} muted playsInline preload="metadata" className="w-full h-full object-cover" />
+                  : <img src={p.mediaUrl} alt="" loading="lazy" className="w-full h-full object-cover" />
+              ) : (
+                <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-gradient-to-br from-zinc-900 to-pink-950/50 text-pink-200 text-xs font-bold">
+                  <Lock className="w-5 h-5" /> {p.visibility === 'paid' ? money(p.price_cents) : p.visibility === 'subscribers' ? 'Subscribers' : 'Locked'}
+                </span>
+              )}
+              {p.mediaUrl && (p.media_type === 'video' || p.media_type === 'video360') && <Play className="absolute top-2 right-2 w-4 h-4 text-white drop-shadow" />}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className={`mt-5 grid gap-5 ${view === 'media' ? 'hidden' : ''}`}>
         {posts === null ? (
           <div className="flex items-center justify-center gap-2 py-12 text-zinc-300"><Loader2 className="w-5 h-5 animate-spin" /> Loading posts…</div>
         ) : posts.length === 0 ? (
@@ -207,7 +240,7 @@ export const CreatorPageView: React.FC<CreatorPageViewProps> = ({ creatorId, onB
           </Panel>
         ) : (
           posts.map((p) => (
-            <PostCard key={p.id} post={p} onDeleted={(id) => setPosts((ps) => (ps || []).filter((x) => x.id !== id))} />
+            <div key={p.id} id={`post-${p.id}`}><PostCard post={p} onDeleted={(id) => setPosts((ps) => (ps || []).filter((x) => x.id !== id))} /></div>
           ))
         )}
       </div>
