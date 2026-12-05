@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Compass, Glasses, Heart, Loader2, Lock, MessageCircle, Send, Trash2 } from 'lucide-react';
+import { Compass, Crown, Glasses, Heart, Loader2, Lock, MessageCircle, Send, Trash2 } from 'lucide-react';
+import { money, startPurchase } from '../../lib/pay';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   addComment, deleteComment, deletePost, FeedPost, fetchComments, is360, isVideo, PostComment, setLike, timeAgo,
@@ -26,6 +27,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onOpenCreator, onDelet
   const [busy, setBusy] = useState(false);
   const [vrOpen, setVrOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [buying, setBuying] = useState(false);
 
   if (!user) return null;
   const mine = post.creator_id === user.id;
@@ -93,6 +95,17 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onOpenCreator, onDelet
   };
 
   const vr = is360(post.media_type);
+  const sold = post.visibility === 'paid' || post.visibility === 'subscribers';
+  const locked = sold && !mine && !isStaff && post.media_type !== 'text' && !post.mediaUrl;
+
+  const buy = async () => {
+    setBuying(true);
+    setError(null);
+    const msg = post.visibility === 'paid'
+      ? await startPurchase('unlock', post.id)
+      : await startPurchase('subscription', post.creator_id);
+    if (msg) { setError(msg); setBuying(false); }
+  };
 
   return (
     <article className="rounded-3xl border border-white/10 bg-black/70 backdrop-blur-xl overflow-hidden">
@@ -112,6 +125,16 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onOpenCreator, onDelet
               <Lock className="w-3 h-3" /> Followers
             </span>
           )}
+          {post.visibility === 'paid' && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-amber-500/15 text-amber-200 border border-amber-400/30">
+              <Lock className="w-3 h-3" /> {money(post.price_cents)}
+            </span>
+          )}
+          {post.visibility === 'subscribers' && (
+            <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-1 rounded-full bg-violet-500/15 text-violet-200 border border-violet-400/30">
+              <Crown className="w-3 h-3" /> Subscribers
+            </span>
+          )}
           {canDelete && (
             <button onClick={remove} aria-label="Delete post" className="p-2 rounded-full text-zinc-500 hover:text-red-300 hover:bg-white/5">
               <Trash2 className="w-4 h-4" />
@@ -122,7 +145,22 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onOpenCreator, onDelet
 
       {post.media_type !== 'text' && (
         <div className="relative bg-zinc-950">
-          {!post.mediaUrl ? (
+          {locked ? (
+            <div className="aspect-video flex flex-col items-center justify-center gap-3 bg-gradient-to-br from-zinc-900 via-black to-pink-950/40 text-center px-6">
+              <Lock className="w-8 h-8 text-pink-300" />
+              <p className="text-zinc-300 text-sm">
+                {post.visibility === 'paid' ? 'Unlock this post to see it.' : 'Subscribe to this creator to see it.'}
+              </p>
+              <button
+                onClick={buy}
+                disabled={buying}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-pink-500 hover:bg-pink-400 disabled:opacity-50 text-black font-bold"
+              >
+                {buying ? <Loader2 className="w-4 h-4 animate-spin" /> : post.visibility === 'paid' ? <Lock className="w-4 h-4" /> : <Crown className="w-4 h-4" />}
+                {post.visibility === 'paid' ? `Unlock for ${money(post.price_cents)}` : 'Subscribe'}
+              </button>
+            </div>
+          ) : !post.mediaUrl ? (
             <div className="aspect-video flex items-center justify-center text-zinc-500 text-sm">Media unavailable</div>
           ) : isVideo(post.media_type) ? (
             <video src={post.mediaUrl} controls playsInline preload="metadata" className="w-full max-h-[70vh] bg-black" />

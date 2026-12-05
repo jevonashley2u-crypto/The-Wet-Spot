@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Compass, Globe, ImagePlus, Loader2, Lock, Send, X } from 'lucide-react';
+import { Compass, Crown, DollarSign, Globe, ImagePlus, Loader2, Lock, Send, X } from 'lucide-react';
+import { toCents } from '../../lib/pay';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { MAX_POST_MEDIA_BYTES, MediaType, POST_MEDIA_BUCKET, POST_MEDIA_TYPES, Visibility } from '../../lib/social';
@@ -20,6 +21,7 @@ export const CreatePostView: React.FC<CreatePostViewProps> = ({ onPosted, onNoti
   const [is360, setIs360] = useState(false);
   const [caption, setCaption] = useState('');
   const [visibility, setVisibility] = useState<Visibility>('public');
+  const [price, setPrice] = useState('9.99');
   const [posting, setPosting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -74,6 +76,16 @@ export const CreatePostView: React.FC<CreatePostViewProps> = ({ onPosted, onNoti
       setError('Add a photo, a video or some text.');
       return;
     }
+    const sold = visibility === 'paid' || visibility === 'subscribers';
+    if (sold && !file) {
+      setError('Paid and subscriber posts need a photo or video.');
+      return;
+    }
+    const priceCents = visibility === 'paid' ? toCents(price) : null;
+    if (visibility === 'paid' && (!priceCents || priceCents < 100 || priceCents > 100000)) {
+      setError('Set a price between $1 and $1,000.');
+      return;
+    }
     setPosting(true);
     let mediaPath: string | null = null;
     let mediaType: MediaType = 'text';
@@ -93,12 +105,13 @@ export const CreatePostView: React.FC<CreatePostViewProps> = ({ onPosted, onNoti
         media_path: mediaPath,
         media_type: mediaType,
         visibility,
+        price_cents: priceCents,
       });
       if (insErr) {
         if (mediaPath) await supabase.storage.from(POST_MEDIA_BUCKET).remove([mediaPath]);
         throw insErr;
       }
-      onNotify('Posted', visibility === 'followers' ? 'Your followers can see it now.' : 'Your post is live.');
+      onNotify('Posted', visibility === 'followers' ? 'Your followers can see it now.' : visibility === 'paid' ? 'Fans can unlock it now.' : visibility === 'subscribers' ? 'Your subscribers can see it now.' : 'Your post is live.');
       clearFile();
       setCaption('');
       onPosted();
@@ -184,14 +197,35 @@ export const CreatePostView: React.FC<CreatePostViewProps> = ({ onPosted, onNoti
 
         <div className="mt-5">
           <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">Who can see it</span>
-          <div className="mt-1.5 flex gap-2">
+          <div className="mt-1.5 flex flex-wrap gap-2">
             <button type="button" onClick={() => setVisibility('public')} className={choice(visibility === 'public')}>
               <Globe className="w-4 h-4" /> Everyone
             </button>
             <button type="button" onClick={() => setVisibility('followers')} className={choice(visibility === 'followers')}>
               <Lock className="w-4 h-4" /> Followers only
             </button>
+            <button type="button" onClick={() => setVisibility('subscribers')} className={choice(visibility === 'subscribers')}>
+              <Crown className="w-4 h-4" /> Subscribers
+            </button>
+            <button type="button" onClick={() => setVisibility('paid')} className={choice(visibility === 'paid')}>
+              <DollarSign className="w-4 h-4" /> Pay to unlock
+            </button>
           </div>
+          {visibility === 'paid' && (
+            <label className="mt-3 flex items-center gap-2">
+              <span className="text-sm text-zinc-300">Price $</span>
+              <input
+                value={price}
+                onChange={(e) => setPrice(e.target.value)}
+                inputMode="decimal"
+                className="w-28 bg-white/5 border border-white/15 focus:border-teal-400 rounded-xl px-3 py-2 text-white outline-none"
+              />
+              <span className="text-xs text-zinc-500">$1 to $1,000</span>
+            </label>
+          )}
+          {(visibility === 'paid' || visibility === 'subscribers') && (
+            <p className="mt-2 text-xs text-zinc-400">Selling content needs a verified ID. Set it up in Earnings &amp; Payouts.</p>
+          )}
         </div>
 
         <div className="mt-5"><ErrorNote message={error} /></div>

@@ -129,7 +129,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ initialPartnerId, on
       .single();
     setSending(false);
     if (error) {
-      setError(error.message);
+      setError(error.code === '42501' ? 'This creator charges for private chat. Open their page and get a chat pass to message them.' : error.message);
       return;
     }
     setDraft('');

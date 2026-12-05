@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, Loader2, MessageSquare, Shield, UserCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, Crown, Gift, Loader2, MessageSquare, Shield, UserCheck, UserPlus } from 'lucide-react';
+import { supabase } from '../../lib/supabase';
+import { money, startPurchase, toCents } from '../../lib/pay';
 import { useAuth } from '../../contexts/AuthContext';
 import { FeedPost, fetchFeed, fetchProfile, getFollowState, PublicProfile, setFollow } from '../../lib/social';
 import { PostCard } from './PostCard';
@@ -22,6 +24,46 @@ export const CreatorPageView: React.FC<CreatorPageViewProps> = ({ creatorId, onB
   const [following, setFollowing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [prices, setPrices] = useState<{ sub: number | null; chat: number | null }>({ sub: null, chat: null });
+  const [subscribed, setSubscribed] = useState(false);
+  const [chatPassUntil, setChatPassUntil] = useState<string | null>(null);
+  const [paying, setPaying] = useState<string | null>(null);
+
+  const loadMoney = useCallback(async () => {
+    if (!user || creatorId === user.id) return;
+    const now = new Date().toISOString();
+    const [cs, sub, pass] = await Promise.all([
+      supabase.from('creator_settings').select('subscription_price_cents, chat_price_cents').eq('creator_id', creatorId).maybeSingle(),
+      supabase.from('subscriptions').select('id').eq('fan_id', user.id).eq('creator_id', creatorId)
+        .in('status', ['active', 'past_due']).gt('current_period_end', now).limit(1),
+      supabase.from('chat_passes').select('expires_at').eq('fan_id', user.id).eq('creator_id', creatorId).gt('expires_at', now).maybeSingle(),
+    ]);
+    setPrices({ sub: cs.data?.subscription_price_cents || null, chat: cs.data?.chat_price_cents || null });
+    setSubscribed(!!sub.data?.length);
+    setChatPassUntil(pass.data?.expires_at || null);
+  }, [creatorId, user]);
+
+  useEffect(() => { loadMoney(); }, [loadMoney]);
+
+  const pay = async (kind: 'subscription' | 'chat_pass' | 'tip') => {
+    let tip: number | undefined;
+    if (kind === 'tip') {
+      const typed = window.prompt('Tip amount in dollars ($1 to $500):', '5');
+      if (typed === null) return;
+      const cents = toCents(typed);
+      if (!cents || cents < 100 || cents > 50000) { setError('Tips can be $1 to $500.'); return; }
+      tip = cents;
+    }
+    setPaying(kind);
+    setError(null);
+    const msg = await startPurchase(kind, creatorId, tip);
+    if (msg) { setError(msg); setPaying(null); }
+  };
+
+  const message = () => {
+    if (prices.chat && !chatPassUntil) { pay('chat_pass'); return; }
+    onMessage(creatorId);
+  };
 
   const load = useCallback(async () => {
     if (!user) return;
@@ -105,8 +147,8 @@ export const CreatorPageView: React.FC<CreatorPageViewProps> = ({ creatorId, onB
                     {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : following ? <UserCheck className="w-4 h-4" /> : <UserPlus className="w-4 h-4" />}
                     {following ? 'Following' : 'Follow'}
                   </button>
-                  <button onClick={() => onMessage(creatorId)} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm">
-                    <MessageSquare className="w-4 h-4" /> Message
+                  <button onClick={message} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm">
+                    <MessageSquare className="w-4 h-4" /> {prices.chat && !chatPassUntil ? `Private chat ${money(prices.chat)}` : 'Message'}
                   </button>
                 </>
               )}
@@ -123,6 +165,29 @@ export const CreatorPageView: React.FC<CreatorPageViewProps> = ({ creatorId, onB
             )}
           </div>
           <p className="text-zinc-400">@{profile.handle}</p>
+          {!isMe && profile.role !== 'fan' && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {prices.sub && (
+                subscribed ? (
+                  <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-500/15 border border-violet-400/30 text-violet-200 text-sm font-bold">
+                    <Crown className="w-4 h-4" /> Subscribed
+                  </span>
+                ) : (
+                  <button onClick={() => pay('subscription')} disabled={!!paying} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-black text-sm font-bold">
+                    {paying === 'subscription' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Crown className="w-4 h-4" />} Subscribe {money(prices.sub)}/month
+                  </button>
+                )
+              )}
+              {prices.chat && chatPassUntil && (
+                <span className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-pink-500/15 border border-pink-400/30 text-pink-200 text-sm font-bold">
+                  <MessageSquare className="w-4 h-4" /> Private chat until {new Date(chatPassUntil).toLocaleDateString()}
+                </span>
+              )}
+              <button onClick={() => pay('tip')} disabled={!!paying} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 disabled:opacity-50 text-white text-sm font-bold">
+                {paying === 'tip' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Gift className="w-4 h-4" />} Tip
+              </button>
+            </div>
+          )}
           {profile.bio && <p className="mt-3 text-zinc-200 whitespace-pre-line leading-relaxed">{profile.bio}</p>}
           <div className="mt-4 flex gap-5 text-sm">
             <span className="text-white"><b>{followers}</b> <span className="text-zinc-400">followers</span></span>
