@@ -5,6 +5,7 @@ import { NeonButton } from "./NeonButton";
 import { NotificationItem } from "../types";
 import { mockNotifications } from "../data";
 import { useAuth } from "../contexts/AuthContext";
+import { EarningsPayoutsView } from "./money/EarningsPayoutsView";
 
 interface WalletSettingsProps {
   onNotify: (title: string, desc: string) => void;
@@ -56,10 +57,9 @@ export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) 
       {/* Sub-navigation pill menu */}
       <div className="flex flex-wrap gap-2.5 pb-6 border-b border-white/5 mb-8">
         {[
-          { id: "wallet", label: "Ledger & Wallet", icon: <Wallet className="w-4 h-4" /> },
+          { id: "wallet", label: "Earnings & Payouts", icon: <Wallet className="w-4 h-4" /> },
           { id: "settings", label: "Account Options", icon: <Settings className="w-4 h-4" /> },
           { id: "notifications", label: "System Events", icon: <Bell className="w-4 h-4" /> },
-          ...(isStaff ? [{ id: "admin", label: "Admin Telemetry", icon: <ShieldAlert className="w-4 h-4" /> }] : [])
         ].map((btn) => (
           <button
             key={btn.id}
@@ -79,99 +79,7 @@ export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) 
       </div>
 
       {/* RENDER INNER ACTIVE COMPONENT */}
-      {innerTab === "wallet" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-          
-          {/* Main balance card */}
-          <GlassCard glowColor="green" hoverEffect={false} className="flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-mono">Net Accrued Balance</span>
-                  <h2 className="text-3xl sm:text-4xl font-mono font-bold text-white mt-1">
-                    ${balance.toLocaleString("en-US", { minimumFractionDigits: 2 })}
-                  </h2>
-                </div>
-                <div className="bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold px-2.5 py-1 rounded-xl uppercase font-mono">
-                  Wallet Clean
-                </div>
-              </div>
-
-              {/* Stripe Connection module */}
-              <div className="bg-zinc-950/60 border border-zinc-900 rounded-2xl p-4 mt-6 flex justify-between items-center text-xs">
-                <div className="flex items-center gap-3">
-                  <CreditCard className="w-5 h-5 text-teal-400" />
-                  <div className="text-left font-sans">
-                    <h4 className="font-bold text-white leading-tight">Connected Stripe Express Ledger</h4>
-                    <span className="text-[9px] text-zinc-500">Scheduled: Payout immediately on request</span>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-1 text-[10px] text-emerald-400 font-mono uppercase font-bold">
-                  <CheckCircle className="w-3.5 h-3.5" /> Checked
-                </div>
-              </div>
-            </div>
-
-            {/* Withdrawal trigger */}
-            <div className="mt-8 border-t border-white/5 pt-4">
-              <NeonButton
-                variant="white"
-                className="w-full flex items-center justify-center gap-1.5"
-                disabled={balance <= 0 || withdrawing}
-                onClick={handleWithdrawal}
-              >
-                {withdrawing ? (
-                  <RefreshCw className="w-4 h-4 animate-spin mr-1 text-black" />
-                ) : null}
-                {withdrawing ? "Processing securely..." : "Payouts via Stripe (coming soon)"}
-              </NeonButton>
-            </div>
-          </GlassCard>
-
-          {/* Quick Coin replenishment */}
-          <GlassCard glowColor="blue" hoverEffect={false} className="flex flex-col justify-between">
-            <div>
-              <div className="flex justify-between items-start">
-                <div>
-                  <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-mono">Quick Tip Coins</span>
-                  <h2 className="text-3xl sm:text-4xl font-mono font-bold text-white mt-1 flex items-center gap-2">
-                    {coinCount.toLocaleString()}
-                    <span className="text-xs text-yellow-400 font-sans tracking-tight font-light font-medium">(Ecosystem Credits)</span>
-                  </h2>
-                </div>
-                <div className="p-2 bg-yellow-400/5 border border-yellow-400/10 rounded-xl text-yellow-400 text-xs">
-                  ★ Level 3
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5 mt-6 text-xs text-center">
-                {[
-                  { count: 100, price: 9.99, desc: "Standard Pack" },
-                  { count: 500, price: 39.99, desc: "Platinum Stack" }
-                ].map((pack, idx) => (
-                  <button
-                    key={idx}
-                    onClick={() => handleBuyCoins(pack.count, pack.price)}
-                    className="p-3 bg-zinc-950/60 border border-white/5 rounded-2xl hover:border-teal-400/30 transition-all text-left flex flex-col justify-between h-24"
-                  >
-                    <div>
-                      <span className="text-[10px] text-zinc-500 uppercase tracking-wider font-mono">{pack.desc}</span>
-                      <h4 className="font-bold text-white mt-0.5">+{pack.count} Coins</h4>
-                    </div>
-                    <span className="text-xs text-emerald-400 font-mono font-bold">${pack.price}</span>
-                  </button>
-                ))}
-              </div>
-            </div>
-            
-            <p className="text-[10px] text-zinc-500 mt-4 leading-relaxed font-light text-center">
-              *Coins permit zero-latency micro-tipping inside streaming chats and private messaging pipelines.
-            </p>
-          </GlassCard>
-
-        </div>
-      )}
+      {innerTab === "wallet" && <EarningsPayoutsView onNotify={onNotify} />}
 
       {innerTab === "settings" && (
         <div className="max-w-xl mx-auto">
@@ -250,74 +158,6 @@ export const WalletSettingsView: React.FC<WalletSettingsProps> = ({ onNotify }) 
         </div>
       )}
 
-      {innerTab === "admin" && isStaff && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
-            {/* System variables */}
-            <GlassCard hoverEffect={false} className="p-5.5 flex flex-col justify-between">
-              <div>
-                <span className="text-[10px] text-teal-400 uppercase tracking-widest font-mono">Commission Control Sliders</span>
-                <h3 className="text-sm font-bold text-white mt-1 mb-2">Platform Treasury share</h3>
-                <p className="text-[11px] text-zinc-500 leading-normal mb-5">
-                  Toggle platform commission. Retain more system validators dynamically.
-                </p>
-
-                <div>
-                  <div className="flex justify-between text-xs font-mono mb-2">
-                    <span className="text-zinc-400">Current Wet Spot Cut</span>
-                    <span className="text-teal-400 font-bold">{commissionPct}% commission</span>
-                  </div>
-                  <input
-                    type="range"
-                    min="1"
-                    max="10"
-                    step="1"
-                    value={commissionPct}
-                    onChange={(e) => setCommissionPct(parseInt(e.target.value))}
-                    className="w-full accent-teal-500 h-1.5 bg-zinc-850 rounded-lg cursor-pointer"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-white/5 mt-6 flex justify-between items-center text-xs">
-                <span className="text-zinc-500">Security audits status:</span>
-                <span className="text-emerald-400 font-mono font-bold flex items-center gap-1 uppercase">
-                  <CheckCircle className="w-3.5 h-3.5" /> standard green
-                </span>
-              </div>
-            </GlassCard>
-
-            {/* Application Queue review lists */}
-            <GlassCard hoverEffect={false}>
-              <span className="text-[10px] text-zinc-500 uppercase tracking-widest font-mono">Creator Approval Matrix</span>
-              <h3 className="text-sm font-bold text-white mt-1 mb-5">Creator Applications</h3>
-              
-              <div className="space-y-3.5 text-xs font-sans">
-                {creatorApprovals.map((appl, idx) => (
-                  <div key={idx} className="p-3 bg-zinc-950/40 border border-zinc-90 w-full rounded-xl flex justify-between items-center gap-3">
-                    <div className="text-left">
-                      <h4 className="font-bold text-white">@{appl.name}</h4>
-                      <p className="text-[10px] text-zinc-500 mt-0.5 truncate max-w-[170px]">{appl.bio}</p>
-                    </div>
-
-                    {appl.status === "approved" ? (
-                      <span className="text-[10px] text-zinc-500 bg-zinc-950 border border-white/5 rounded-lg px-2.5 py-1 flex items-center gap-1">
-                        <Check className="w-3 h-3 text-teal-400" /> Authorized
-                      </span>
-                    ) : (
-                      <NeonButton variant="teal" size="sm" className="text-[10px] py-1.5 px-2.5 rounded-lg" onClick={() => handleApproveCreator(appl.name)}>
-                        Approve Partner
-                      </NeonButton>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </GlassCard>
-
-          </div>
-        </div>
-      )}
 
     </div>
   );
