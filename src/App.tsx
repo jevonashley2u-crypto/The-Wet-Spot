@@ -103,7 +103,7 @@ function AppContent() {
     { id: "livestream", label: "Livestream Hub", icon: <Radio className="w-5 h-5" /> },
     { id: "marketplace", label: "Marketplace Node", icon: <ShoppingBag className="w-5 h-5" /> },
     { id: "dashboard", label: "Creator Studio", icon: <LayoutDashboard className="w-5 h-5" /> },
-    { id: "ai-suite", label: "AI Neural Studio", icon: <Brain className="w-5 h-5 text-teal-400" /> },
+    { id: "ai-suite", label: "Growth Pro AI", icon: <Brain className="w-5 h-5 text-teal-400" /> },
     { id: "gamification", label: "Milestones & Rewards", icon: <Trophy className="w-5 h-5 text-yellow-400" /> },
     { id: "referral", label: "Growth Hub", icon: <Network className="w-5 h-5 text-pink-400" /> },
     { id: "community", label: "Community Engine", icon: <Users className="w-5 h-5 text-emerald-400" /> },
