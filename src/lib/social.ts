@@ -84,13 +84,17 @@ async function signMedia(paths: string[]): Promise<Map<string, string>> {
 }
 
 /** Posts the current user is allowed to see, newest first. */
-export async function fetchFeed(opts: { userId: string; creatorId?: string; limit?: number }): Promise<FeedPost[]> {
+export async function fetchFeed(opts: { userId: string; creatorId?: string; creatorIds?: string[]; limit?: number }): Promise<FeedPost[]> {
   let q = supabase
     .from('posts')
     .select('id, creator_id, caption, media_path, media_type, visibility, price_cents, likes_count, comments_count, created_at')
     .order('created_at', { ascending: false })
     .limit(opts.limit ?? 50);
   if (opts.creatorId) q = q.eq('creator_id', opts.creatorId);
+  if (opts.creatorIds) {
+    if (opts.creatorIds.length === 0) return [];
+    q = q.in('creator_id', opts.creatorIds);
+  }
   const { data: posts, error } = await q;
   if (error) throw error;
   if (!posts || posts.length === 0) return [];
@@ -180,3 +184,22 @@ export const timeAgo = (iso: string) => {
   if (d < 7) return `${d}d`;
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
+
+/** Creators to show in the "discover" strip, newest first. */
+export async function fetchCreators(limit = 20): Promise<PublicProfile[]> {
+  const { data, error } = await supabase
+    .from('public_profiles')
+    .select('*')
+    .in('role', ['creator', 'owner', 'partner'])
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error) throw error;
+  return (data || []).map((p) => ({ ...p, social_links: (p.social_links as SocialLinks) || {} }) as PublicProfile);
+}
+
+/** Ids of creators the user follows. */
+export async function fetchFollowingIds(userId: string): Promise<string[]> {
+  const { data, error } = await supabase.from('follows').select('creator_id').eq('follower_id', userId);
+  if (error) throw error;
+  return (data || []).map((r) => r.creator_id as string);
+}
