@@ -39,7 +39,8 @@ USD = "840"
 CCBILL_NETWORKS = [ipaddress.ip_network(n) for n in (
     "64.38.212.0/24", "64.38.215.0/24", "64.38.240.0/24", "64.38.241.0/24")]
 
-KINDS = ("unlock", "subscription", "chat_pass", "live_ticket", "tip")
+KINDS = ("unlock", "subscription", "chat_pass", "live_ticket", "tip", "growth_pro")
+RECURRING = ("subscription", "growth_pro")
 ACCESS_DAYS = 30  # subscriptions renew every 30 days; chat passes last 30 days
 
 
@@ -167,7 +168,7 @@ def _flexform_url(c: dict, kind: str, cents: int, payment_id: str) -> str:
     price = _money(cents)
     params = {"clientAccnum": c["account"], "clientSubacc": c["subaccount"], "initialPrice": price,
               "initialPeriod": str(ACCESS_DAYS), "currencyCode": USD}
-    if kind == "subscription":
+    if kind in RECURRING:
         params.update({"recurringPrice": price, "recurringPeriod": str(ACCESS_DAYS), "numRebills": "99"})
         raw = f"{price}{ACCESS_DAYS}{price}{ACCESS_DAYS}99{USD}{c['salt']}"
     else:
@@ -186,6 +187,16 @@ def start_checkout(jwt: str, kind: str, target_id: str, tip_cents: int | None = 
         raise HTTPException(503, "Payments open soon. Nothing has been charged.")
     if not _rpc_user(jwt, "is_adult", {}):
         raise HTTPException(403, "Purchases are for verified adults (18+).")
+
+    if kind == "growth_pro":
+        if _rpc_user(jwt, "has_growth_pro", {}):
+            raise HTTPException(409, "You already have Growth Pro.")
+        if not _rpc_user(jwt, "is_creator", {}):
+            raise HTTPException(403, "Growth Pro is for creators.")
+        cents = int(os.getenv("GROWTH_PRO_PRICE_CENTS", "2500"))
+        row = _one(_rest("POST", "platform_payments", _admin_headers(c), json={
+            "user_id": user["id"], "kind": "growth_pro", "amount_cents": cents, "status": "pending", "provider": "ccbill"}))
+        return {"checkout_url": _flexform_url(c, kind, cents, "gp-" + row["id"]), "label": "Growth Pro", "amount_cents": cents}
 
     q = _quote(c, jwt, user["id"], kind, target_id, tip_cents)
     if q["creator_id"] == user["id"]:
@@ -318,6 +329,8 @@ async def ccbill_webhook(request: Request):
         if hashlib.md5(f"{sub_id}1{c['salt']}".encode()).hexdigest() != digest:
             raise HTTPException(400, "Bad digest")
         payment_id = _pass_through(data, "payment_id")
+        if payment_id and payment_id.startswith("gp-"):
+            return _growth_pro_sale(c, data, payment_id[3:], sub_id)
         p = _one(_rest("GET", "payments", admin, params={"select": "*", "id": f"eq.{payment_id}"})) if payment_id else None
         if not p:
             return {"ok": True, "note": "unknown payment"}
@@ -338,10 +351,16 @@ async def ccbill_webhook(request: Request):
 
     if event == "NewSaleFailure":
         payment_id = _pass_through(data, "payment_id")
-        if payment_id:
+        if payment_id and payment_id.startswith("gp-"):
+            _rest("PATCH", "platform_payments", admin, params={"id": f"eq.{payment_id[3:]}", "status": "eq.pending"},
+                  json={"status": "failed"})
+        elif payment_id:
             _rest("PATCH", "payments", admin, params={"id": f"eq.{payment_id}", "status": "eq.pending"},
                   json={"status": "failed"})
         return {"ok": True}
+
+    if sub_id and _one(_rest("GET", "platform_payments", admin, params={"select": "id", "subscription_ref": f"eq.{sub_id}", "limit": "1"})):
+        return _growth_pro_event(c, event, data, sub_id)
 
     original = _one(_rest("GET", "payments", admin, params={
         "select": "*", "subscription_ref": f"eq.{sub_id}", "order": "created_at.desc", "limit": "1"})) if sub_id else None
@@ -368,4 +387,51 @@ async def ccbill_webhook(request: Request):
     elif event in ("Refund", "Chargeback", "Void"):
         _rest("PATCH", "payments", admin, params={"id": f"eq.{original['id']}"}, json={"status": "refunded"})
         _take_back(c, original)
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Growth Pro (paid to the platform, not to a creator)
+# ---------------------------------------------------------------------------
+def _growth_pro_sale(c: dict, data: dict, row_id: str, sub_id: str):
+    admin = _admin_headers(c)
+    row = _one(_rest("GET", "platform_payments", admin, params={"select": "*", "id": f"eq.{row_id}"}))
+    if not row or row["status"] != "pending":
+        return {"ok": True, "note": "already handled"}
+    billed = str(data.get("billedInitialPrice") or data.get("accountingInitialPrice") or "0")
+    try:
+        if round(float(billed) * 100) != row["amount_cents"]:
+            raise HTTPException(400, "Amount mismatch")
+    except ValueError:
+        raise HTTPException(400, "Amount missing")
+    _rest("PATCH", "platform_payments", admin, params={"id": f"eq.{row_id}", "status": "eq.pending"}, json={
+        "status": "succeeded", "provider_ref": str(data.get("transactionId") or sub_id), "subscription_ref": sub_id})
+    _rest("POST", "growth_pro", {**admin, "Prefer": "resolution=merge-duplicates,return=minimal"}, json={
+        "user_id": row["user_id"], "status": "active", "provider_subscription_id": sub_id,
+        "price_cents": row["amount_cents"], "current_period_end": _iso(_now() + timedelta(days=ACCESS_DAYS)),
+        "cancel_at_period_end": False, "updated_at": _iso(_now())})
+    return {"ok": True}
+
+
+def _growth_pro_event(c: dict, event: str, data: dict, sub_id: str):
+    admin = _admin_headers(c)
+    first = _one(_rest("GET", "platform_payments", admin, params={
+        "select": "*", "subscription_ref": f"eq.{sub_id}", "order": "created_at.desc", "limit": "1"}))
+    where = {"provider_subscription_id": f"eq.{sub_id}"}
+    if event == "RenewalSuccess":
+        ref = str(data.get("transactionId") or "")
+        if ref and _one(_rest("GET", "platform_payments", admin, params={"select": "id", "provider_ref": f"eq.{ref}"})):
+            return {"ok": True, "note": "already handled"}
+        _rest("POST", "platform_payments", admin, json={
+            "user_id": first["user_id"], "kind": "growth_pro", "amount_cents": first["amount_cents"],
+            "status": "succeeded", "provider": "ccbill", "provider_ref": ref or None, "subscription_ref": sub_id})
+        _rest("PATCH", "growth_pro", admin, params=where, json={
+            "status": "active", "current_period_end": _iso(_now() + timedelta(days=ACCESS_DAYS)), "updated_at": _iso(_now())})
+    elif event == "Cancellation":
+        _rest("PATCH", "growth_pro", admin, params=where, json={"status": "canceled", "cancel_at_period_end": True, "updated_at": _iso(_now())})
+    elif event == "Expiration":
+        _rest("PATCH", "growth_pro", admin, params=where, json={"status": "expired", "updated_at": _iso(_now())})
+    elif event in ("Refund", "Chargeback", "Void"):
+        _rest("PATCH", "platform_payments", admin, params={"id": f"eq.{first['id']}"}, json={"status": "refunded"})
+        _rest("PATCH", "growth_pro", admin, params=where, json={"status": "expired", "current_period_end": _iso(_now()), "updated_at": _iso(_now())})
     return {"ok": True}
