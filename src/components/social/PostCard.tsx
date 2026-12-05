@@ -7,6 +7,7 @@ import {
   addComment, deleteComment, deletePost, FeedPost, fetchComments, is360, isVideo, PostComment, setLike, timeAgo,
 } from '../../lib/social';
 import { Avatar, VerifiedCheck } from './ui';
+import { ReportButton } from './ReportButton';
 
 const VRViewer = lazy(() => import('./VRViewer'));
 
@@ -135,6 +136,7 @@ export const PostCard: React.FC<PostCardProps> = ({ post, onOpenCreator, onDelet
               <Crown className="w-3 h-3" /> Subscribers
             </span>
           )}
+          {!mine && <ReportButton targetType="post" targetId={post.id} className="p-2" />}
           {canDelete && (
             <button onClick={remove} aria-label="Delete post" className="p-2 rounded-full text-zinc-500 hover:text-red-300 hover:bg-white/5">
               <Trash2 className="w-4 h-4" />

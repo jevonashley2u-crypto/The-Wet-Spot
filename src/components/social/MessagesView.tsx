@@ -3,6 +3,7 @@ import { ArrowLeft, Loader2, MessageSquarePlus, Send } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
 import { fetchProfiles, PublicProfile, timeAgo } from '../../lib/social';
+import { ReportButton } from './ReportButton';
 import { Avatar, ErrorNote, Panel, VerifiedCheck } from './ui';
 
 interface DM {
@@ -229,6 +230,7 @@ export const MessagesView: React.FC<MessagesViewProps> = ({ initialPartnerId, on
             <div className="text-xs text-zinc-400">@{partner?.handle}</div>
           </div>
         </button>
+        <span className="ml-auto"><ReportButton targetType="user" targetId={partnerId} /></span>
       </div>
       <div className="flex-1 overflow-y-auto min-h-0 p-4 grid content-start gap-2">
         {thread.length === 0 && <p className="text-center text-zinc-500 text-sm py-8">Say hi 👋</p>}

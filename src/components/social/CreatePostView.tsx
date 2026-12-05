@@ -99,19 +99,20 @@ export const CreatePostView: React.FC<CreatePostViewProps> = ({ onPosted, onNoti
         if (upErr) throw upErr;
         mediaType = isVideoFile ? (is360 ? 'video360' : 'video') : is360 ? 'image360' : 'image';
       }
-      const { error: insErr } = await supabase.from('posts').insert({
+      const { data: created, error: insErr } = await supabase.from('posts').insert({
         creator_id: user.id,
         caption: caption.trim() || null,
         media_path: mediaPath,
         media_type: mediaType,
         visibility,
         price_cents: priceCents,
-      });
+      }).select('status').single();
       if (insErr) {
         if (mediaPath) await supabase.storage.from(POST_MEDIA_BUCKET).remove([mediaPath]);
         throw insErr;
       }
-      onNotify('Posted', visibility === 'followers' ? 'Your followers can see it now.' : visibility === 'paid' ? 'Fans can unlock it now.' : visibility === 'subscribers' ? 'Your subscribers can see it now.' : 'Your post is live.');
+      if (created?.status === 'pending_review') onNotify('Sent for review', "Your post will go live once it's approved.");
+      else onNotify('Posted', visibility === 'followers' ? 'Your followers can see it now.' : visibility === 'paid' ? 'Fans can unlock it now.' : visibility === 'subscribers' ? 'Your subscribers can see it now.' : 'Your post is live.');
       clearFile();
       setCaption('');
       onPosted();

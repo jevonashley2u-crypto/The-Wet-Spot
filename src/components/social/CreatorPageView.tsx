@@ -5,6 +5,7 @@ import { money, startPurchase, toCents } from '../../lib/pay';
 import { useAuth } from '../../contexts/AuthContext';
 import { FeedPost, fetchFeed, fetchProfile, getFollowState, PublicProfile, setFollow } from '../../lib/social';
 import { PostCard } from './PostCard';
+import { ReportButton } from './ReportButton';
 import { Avatar, ErrorNote, Panel, VerifiedCheck } from './ui';
 
 interface CreatorPageViewProps {
@@ -151,6 +152,7 @@ export const CreatorPageView: React.FC<CreatorPageViewProps> = ({ creatorId, onB
                   <button onClick={message} className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm">
                     <MessageSquare className="w-4 h-4" /> {prices.chat && !chatPassUntil ? `Private chat ${money(prices.chat)}` : 'Message'}
                   </button>
+                  <ReportButton targetType="user" targetId={creatorId} className="px-2" />
                 </>
               )}
             </div>
