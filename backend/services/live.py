@@ -1,6 +1,5 @@
 import os
 import httpx
-import stripe
 from fastapi import APIRouter, HTTPException, Header, Query
 from pydantic import BaseModel
 from livekit import api
@@ -117,9 +116,9 @@ class TicketRequest(BaseModel):
 
 @router.post("/ticket-checkout")
 def ticket_checkout(req: TicketRequest, authorization: str | None = Header(None)):
-    """Start a Stripe Checkout for one paid show. The Stripe webhook issues the ticket."""
+    """Start checkout for one paid show. The payment webhook issues the ticket."""
     user_jwt = _bearer(authorization)
-    user = _current_user(user_jwt)
+    _current_user(user_jwt)
 
     status = _join_status(user_jwt, req.session_id)
     if status in ("host", "ok"):
@@ -127,43 +126,8 @@ def ticket_checkout(req: TicketRequest, authorization: str | None = Header(None)
     if status != "needs_ticket":
         raise HTTPException(status_code=403, detail={"status": status, "message": JOIN_MESSAGES.get(status, "You can't buy a ticket for this show.")})
 
-    stripe_key = os.getenv("STRIPE_SECRET_KEY")
-    if not stripe_key:
-        raise HTTPException(status_code=503, detail="Ticket sales aren't switched on yet.")
-    stripe.api_key = stripe_key
-
-    r = httpx.get(
-        f"{SUPABASE_URL}/rest/v1/live_sessions",
-        headers=_sb_headers(user_jwt),
-        params={"select": "id,title,creator_id,ticket_price_cents", "id": f"eq.{req.session_id}"},
-        timeout=10,
-    )
-    rows = r.json() if r.status_code == 200 else []
-    if not rows or not rows[0].get("ticket_price_cents"):
-        raise HTTPException(status_code=404, detail="Show not found.")
-    show = rows[0]
-
-    session = stripe.checkout.Session.create(
-        mode="payment",
-        line_items=[{
-            "price_data": {
-                "currency": "usd",
-                "product_data": {"name": f"Live show ticket: {show['title']}"},
-                "unit_amount": int(show["ticket_price_cents"]),
-            },
-            "quantity": 1,
-        }],
-        success_url=f"{SITE_URL}/?live={show['id']}&ticket=success",
-        cancel_url=f"{SITE_URL}/?live={show['id']}&ticket=canceled",
-        metadata={
-            "kind": "live_ticket",
-            "session_id": show["id"],
-            "user_id": user["id"],
-            "creator_id": show["creator_id"],
-            "price_cents": str(show["ticket_price_cents"]),
-        },
-    )
-    return {"checkout_url": session.url}
+    from services.payments import start_checkout
+    return start_checkout(user_jwt, "live_ticket", req.session_id)
 
 
 def record_live_ticket(supabase_admin, metadata: dict, stripe_ref: str):
