@@ -193,7 +193,7 @@ def start_checkout(jwt: str, kind: str, target_id: str, tip_cents: int | None = 
             raise HTTPException(409, "You already have Growth Pro.")
         if not _rpc_user(jwt, "is_creator", {}):
             raise HTTPException(403, "Growth Pro is for creators.")
-        cents = int(os.getenv("GROWTH_PRO_PRICE_CENTS", "2500"))
+        cents = int(os.getenv("GROWTH_PRO_PRICE_CENTS", "999"))
         row = _one(_rest("POST", "platform_payments", _admin_headers(c), json={
             "user_id": user["id"], "kind": "growth_pro", "amount_cents": cents, "status": "pending", "provider": "ccbill"}))
         return {"checkout_url": _flexform_url(c, kind, cents, "gp-" + row["id"]), "label": "Growth Pro", "amount_cents": cents}
