@@ -186,3 +186,21 @@ def record_live_ticket(supabase_admin, metadata: dict, stripe_ref: str):
         "user_id": metadata["user_id"],
         "payment_id": payment_id,
     }).execute()
+
+
+@router.get("/status")
+async def live_status():
+    """Is live video set up, and does LiveKit accept our keys? Never returns the keys."""
+    if not LIVEKIT_API_KEY or not LIVEKIT_API_SECRET or not LIVEKIT_URL:
+        return {"configured": False, "keys_accepted": False}
+    http_url = LIVEKIT_URL.replace("wss://", "https://").replace("ws://", "http://")
+    lk = api.LiveKitAPI(http_url, LIVEKIT_API_KEY, LIVEKIT_API_SECRET)
+    try:
+        rooms = await lk.room.list_rooms(api.ListRoomsRequest())
+        return {"configured": True, "keys_accepted": True, "active_rooms": len(rooms.rooms)}
+    except Exception as e:
+        msg = str(e).lower()
+        reason = "keys_rejected" if ("401" in msg or "unauth" in msg or "invalid" in msg) else "unreachable"
+        return {"configured": True, "keys_accepted": False, "reason": reason}
+    finally:
+        await lk.aclose()
