@@ -5,7 +5,7 @@ import { fetchProfiles, PublicProfile, timeAgo } from '../../lib/social';
 import { money } from '../../lib/pay';
 import { ErrorNote } from '../social/ui';
 
-interface Summary { gross_cents: number; platform_cents: number; creator_cents: number; open_payout_cents: number; paid_out_cents: number }
+interface Summary { gross_cents: number; platform_cents: number; creator_cents: number; open_payout_cents: number; paid_out_cents: number; growth_pro_cents: number; growth_pro_members: number }
 interface VerificationRow {
   user_id: string; legal_name: string; date_of_birth: string; id_front_path: string; id_back_path: string | null;
   selfie_path: string; submitted_at: string;
@@ -111,10 +111,11 @@ export const MoneyAdminPanel: React.FC = () => {
       <ErrorNote message={error} />
 
       {summary && (
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
           {[
             ['Fans paid', summary.gross_cents], ['Platform kept', summary.platform_cents], ['Creators earned', summary.creator_cents],
             ['Payouts waiting', summary.open_payout_cents], ['Paid to creators', summary.paid_out_cents],
+            ['Growth Pro income', summary.growth_pro_cents],
           ].map(([t, v]) => (
             <div key={t as string} className="rounded-2xl bg-white/5 border border-white/10 p-4">
               <div className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">{t}</div>
@@ -123,6 +124,7 @@ export const MoneyAdminPanel: React.FC = () => {
           ))}
         </div>
       )}
+      {summary && <p className="text-xs text-zinc-500 -mt-2">{summary.growth_pro_members} creator{summary.growth_pro_members === 1 ? '' : 's'} on Growth Pro.</p>}
 
       <section className={card}>
         <h3 className="flex items-center gap-2 font-bold text-white"><IdCard className="w-5 h-5 text-teal-300" /> ID checks waiting ({verifs.length})</h3>
