@@ -1,6 +1,6 @@
 import { supabase } from './supabase';
 
-export type PurchaseKind = 'unlock' | 'subscription' | 'chat_pass' | 'live_ticket' | 'tip';
+export type PurchaseKind = 'unlock' | 'subscription' | 'chat_pass' | 'live_ticket' | 'tip' | 'growth_pro';
 
 export const money = (cents: number | null | undefined) => `$${((cents || 0) / 100).toFixed(2)}`;
 
