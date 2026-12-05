@@ -147,7 +147,7 @@ const Pricing: React.FC = () => {
           </div>
           {out.reasons && <ul className="grid gap-1.5 text-sm text-zinc-200 list-disc pl-5">{out.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>}
           {out.next_step && <p className="text-sm text-white"><b>Next step:</b> {out.next_step}</p>}
-          <p className="text-xs text-zinc-500">Change your prices in Credentials &amp; Ledger → Earnings &amp; Payouts.</p>
+          <p className="text-xs text-zinc-500">Change your prices in Earnings &amp; Settings → Earnings &amp; Payouts.</p>
         </>
       )}
     </div>

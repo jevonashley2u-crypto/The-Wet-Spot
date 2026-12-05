@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Lock, Mail, User as UserIcon, Sparkles } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { supabase } from '../lib/supabase';
+import { SiteFooter } from './legal/SiteFooter';
 
 export const AuthView: React.FC = () => {
   const [isLogin, setIsLogin] = useState(true);
@@ -167,9 +168,15 @@ export const AuthView: React.FC = () => {
             {isLoading ? (
               <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
             ) : (
-              isForgot ? 'Send reset link' : isLogin ? 'Enter Ecosystem' : 'Create Account'
+              isForgot ? 'Send reset link' : isLogin ? 'Sign in' : 'Create Account'
             )}
           </button>
+          {!isLogin && !isForgot && (
+            <p className="mt-3 text-center text-xs text-white/80 drop-shadow">
+              By creating an account you confirm you are 18+ and agree to our{' '}
+              <a href="/terms" className="underline">Terms</a> and <a href="/privacy" className="underline">Privacy Policy</a>.
+            </p>
+          )}
         </form>
 
         <div className="mt-8 text-center">
@@ -189,6 +196,7 @@ export const AuthView: React.FC = () => {
             </button>
           )}
         </div>
+        <SiteFooter className="mt-6 [&_a]:text-white/80 [&_p]:text-white/60" />
       </motion.div>
     </div>
   );

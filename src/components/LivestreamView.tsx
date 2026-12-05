@@ -5,6 +5,7 @@ import { Loader2, Lock, Radio, Send, Ticket, Users, Video, X } from "lucide-reac
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import { fetchProfiles, PublicProfile, timeAgo } from "../lib/social";
+import { ReportButton } from "./social/ReportButton";
 import { Avatar, ErrorNote, Panel } from "./social/ui";
 
 type Access = "public" | "followers" | "paid";
@@ -347,6 +348,7 @@ const ShowRoom: React.FC<{ sessionId: string; onLeave: () => void; onNotify: Liv
                 <div className="text-xs text-zinc-400">@{show?.creator?.handle} · {show ? accessLabel(show) : ""}</div>
               </div>
               <ViewerCount />
+              {join.role !== "host" && <ReportButton targetType="live_session" targetId={sessionId} className="ml-2" />}
               {join.role === "host" && (
                 <button onClick={endShow} className="ml-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white font-bold text-sm">End show</button>
               )}
