@@ -24,7 +24,7 @@ Creator platform at [thewetspot.space](https://www.thewetspot.space): React + Vi
 | `PAYMENT_HOLD_DAYS` | Days before a sale can be paid out (refund/chargeback window). Default 7 |
 | `ANTHROPIC_API_KEY` | Turns on the Growth Pro AI tools (or use `GEMINI_API_KEY`) (secret) |
 | `GROWTH_PRO_PRICE_CENTS` | Growth Pro monthly price in cents. Default 2500 ($25) |
-| `AI_DAILY_LIMIT` | AI requests per creator per day. Default 100 |
+| `AI_DAILY_LIMIT` | AI requests per paying creator per day. Default 60 |
 
 Payments stay switched off (fans see "Payments open soon", nothing is charged) until every CCBill variable and the service-role key are set.
 
