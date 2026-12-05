@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 import type { SocialLinks } from '../contexts/AuthContext';
 
 export type MediaType = 'text' | 'image' | 'video' | 'image360' | 'video360';
-export type Visibility = 'public' | 'followers';
+export type Visibility = 'public' | 'followers' | 'subscribers' | 'paid';
 
 export interface PublicProfile {
   id: string;
@@ -24,6 +24,7 @@ export interface FeedPost {
   media_path: string | null;
   media_type: MediaType;
   visibility: Visibility;
+  price_cents: number | null;
   likes_count: number;
   comments_count: number;
   created_at: string;
@@ -86,7 +87,7 @@ async function signMedia(paths: string[]): Promise<Map<string, string>> {
 export async function fetchFeed(opts: { userId: string; creatorId?: string; limit?: number }): Promise<FeedPost[]> {
   let q = supabase
     .from('posts')
-    .select('id, creator_id, caption, media_path, media_type, visibility, likes_count, comments_count, created_at')
+    .select('id, creator_id, caption, media_path, media_type, visibility, price_cents, likes_count, comments_count, created_at')
     .order('created_at', { ascending: false })
     .limit(opts.limit ?? 50);
   if (opts.creatorId) q = q.eq('creator_id', opts.creatorId);
