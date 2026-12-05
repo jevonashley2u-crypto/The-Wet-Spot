@@ -1,9 +1,9 @@
 """
 Growth Pro: AI growth tools for creators (captions, fan replies, pricing, content plans, coach).
 
-Only creators with an active Growth Pro plan (or the owner/partner) can use these.
+Only creators with an active, paid Growth Pro plan can use these (no free access, so the AI bill is always covered).
 Needs one Vercel setting: ANTHROPIC_API_KEY (preferred) or GEMINI_API_KEY.
-Optional: AI_MODEL, AI_DAILY_LIMIT (default 100 requests per creator per day).
+Optional: AI_MODEL, AI_DAILY_LIMIT (default 60 requests per creator per day).
 """
 import json
 import os
@@ -78,9 +78,11 @@ def _gate(authorization: str | None) -> tuple[str, dict]:
     if not _rpc_user(jwt, "has_growth_pro", {}):
         raise HTTPException(402, "Growth Pro is a paid plan. Upgrade to use the AI tools.")
     c = _cfg()
-    if c["service_key"]:
+    if not c["service_key"]:
+        raise HTTPException(503, "Growth Pro AI is switching on soon.")  # can't count usage without it
+    if True:
         ok = _rest("POST", "rpc/use_ai_request", _admin_headers(c),
-                   json={"p_user": user["id"], "p_limit": int(os.getenv("AI_DAILY_LIMIT", "100"))})
+                   json={"p_user": user["id"], "p_limit": int(os.getenv("AI_DAILY_LIMIT", "60"))})
         if ok is False:
             raise HTTPException(429, "You've hit today's AI limit. It resets at midnight.")
     return jwt, user
