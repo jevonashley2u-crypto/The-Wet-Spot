@@ -7,6 +7,23 @@ import {
 import { supabase } from '../lib/supabase';
 import { hasVerifiedBadge, SocialLinks, useAuth } from '../contexts/AuthContext';
 import { BecomeCreatorCard } from './social/CreatorRequests';
+import { FeedPost, fetchFeed } from '../lib/social';
+import { PostCard } from './social/PostCard';
+
+/** A creator's own posts, shown under their profile like a wall. */
+const MyPosts: React.FC<{ userId: string }> = ({ userId }) => {
+  const [posts, setPosts] = useState<FeedPost[] | null>(null);
+  useEffect(() => { fetchFeed({ userId, creatorId: userId }).then(setPosts).catch(() => setPosts([])); }, [userId]);
+  if (posts === null) return null;
+  return (
+    <div className="mt-6 grid gap-5">
+      <h2 className="text-lg font-black text-white drop-shadow">Your posts ({posts.length})</h2>
+      {posts.length === 0
+        ? <p className="text-sm text-zinc-300">You haven't posted yet. Tap the + in the menu to make your first post.</p>
+        : posts.map((p) => <PostCard key={p.id} post={p} onDeleted={(id) => setPosts((ps) => (ps || []).filter((x) => x.id !== id))} />)}
+    </div>
+  );
+};
 
 interface MyProfileViewProps {
   onNotify: (title: string, desc: string) => void;
@@ -45,7 +62,7 @@ const socialUrl = (key: keyof SocialLinks, value: string) => {
 };
 
 export const MyProfileView: React.FC<MyProfileViewProps> = ({ onNotify }) => {
-  const { user, profile, refreshProfile, signOut } = useAuth();
+  const { user, profile, refreshProfile, signOut, isCreator } = useAuth();
 
   const [isEditing, setIsEditing] = useState(false);
   const [name, setName] = useState('');
@@ -391,6 +408,7 @@ export const MyProfileView: React.FC<MyProfileViewProps> = ({ onNotify }) => {
         </div>
       </motion.div>
       <BecomeCreatorCard onNotify={onNotify} />
+      {isCreator && user && <MyPosts userId={user.id} />}
     </div>
   );
 };
