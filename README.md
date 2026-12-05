@@ -22,9 +22,8 @@ Creator platform at [thewetspot.space](https://www.thewetspot.space): React + Vi
 | `CCBILL_WEBHOOK_KEY` | Any long random string; also put it in the webhook URL below (secret) |
 | `PLATFORM_FEE_PERCENT` | Platform's cut of each sale. Default 20 |
 | `PAYMENT_HOLD_DAYS` | Days before a sale can be paid out (refund/chargeback window). Default 7 |
-| `ANTHROPIC_API_KEY` | Turns on the Growth Pro AI tools (or use `GEMINI_API_KEY`) (secret) |
-| `GROWTH_PRO_PRICE_CENTS` | Growth Pro monthly price in cents. Default 2500 ($25) |
-| `AI_DAILY_LIMIT` | AI requests per paying creator per day. Default 60 |
+| `GROWTH_PRO_PRICE_CENTS` | Growth Pro monthly access fee in cents. Default 999 ($9.99). Creators connect their own AI account (Claude, OpenAI or Gemini) and pay it directly; the platform holds no AI key or AI bill |
+| `AI_DAILY_LIMIT` | AI requests per creator per day (abuse limit). Default 500 |
 
 Payments stay switched off (fans see "Payments open soon", nothing is charged) until every CCBill variable and the service-role key are set.
 
@@ -40,4 +39,4 @@ Changing a variable needs a new deployment before it takes effect.
 
 ## Database
 
-Migrations live in `supabase/migrations`. `00006_paid_live_shows.sql` adds paid live show tickets. `00007_creator_money.sql` adds creator ID verification, payout details and requests, paid private chat, and CCBill payment records. `00008_growth_pro.sql` adds the Growth Pro plan, platform payments and AI usage limits.
+Migrations live in `supabase/migrations`. `00006_paid_live_shows.sql` adds paid live show tickets. `00007_creator_money.sql` adds creator ID verification, payout details and requests, paid private chat, and CCBill payment records. `00008_growth_pro.sql` adds the Growth Pro plan, platform payments and AI usage limits. `00009_creator_ai_keys.sql` stores each creator's own AI key encrypted in Supabase Vault.
