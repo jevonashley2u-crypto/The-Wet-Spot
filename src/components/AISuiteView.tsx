@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from "react";
-import { Brain, CalendarDays, Check, Copy, DollarSign, Loader2, MessageCircleHeart, Rocket, Send, Sparkles, Zap } from "lucide-react";
+import { Brain, CalendarDays, Check, Copy, DollarSign, ExternalLink, KeyRound, Loader2, MessageCircleHeart, Rocket, Send, Sparkles, Zap } from "lucide-react";
 import { supabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
 import { money, startPurchase } from "../lib/pay";
@@ -232,9 +232,58 @@ const Coach: React.FC = () => {
 };
 
 // ---------------------------------------------------------------------------
+interface AIAccount { provider: string; model: string; key_hint: string }
+const KEY_LINKS: Record<string, { url: string; steps: string }> = {
+  anthropic: { url: "https://console.anthropic.com/settings/keys", steps: "Sign up at console.anthropic.com, add billing, then create an API key." },
+  openai: { url: "https://platform.openai.com/api-keys", steps: "Sign up at platform.openai.com, add billing, then create a secret key." },
+  gemini: { url: "https://aistudio.google.com/app/apikey", steps: "Sign in at Google AI Studio and create an API key." },
+};
+
+const ConnectAI: React.FC<{ providers: Record<string, string>; current: AIAccount | null; onDone: () => void }> = ({ providers, current, onDone }) => {
+  const [provider, setProvider] = useState(current?.provider || "anthropic");
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (key.trim().length < 20) return setError("Paste your whole API key.");
+    setBusy(true); setError(null);
+    try { await callAI("connect", { provider, api_key: key.trim() }); setKey(""); onDone(); }
+    catch (err: any) { setError(err.message); }
+    setBusy(false);
+  };
+  const link = KEY_LINKS[provider];
+  return (
+    <form onSubmit={save} className="grid gap-4">
+      <div>
+        <h2 className="flex items-center gap-2 text-lg font-bold text-white"><KeyRound className="w-5 h-5 text-teal-300" /> Connect your AI account</h2>
+        <p className="mt-1 text-sm text-zinc-300">
+          Growth Pro runs on your own AI account, so you pay the AI company directly for what you use (usually a few cents a day).
+          The Wet Spot never sees your AI bill. Your key is stored encrypted and is never shown again.
+        </p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {Object.entries(providers).map(([id, name]) => <Choice key={id} value={id} current={provider} onPick={setProvider}>{name}</Choice>)}
+      </div>
+      {link && (
+        <p className="text-sm text-zinc-400">
+          {link.steps}{" "}
+          <a href={link.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-teal-300 font-bold">Get a key <ExternalLink className="w-3.5 h-3.5" /></a>
+        </p>
+      )}
+      <input type="password" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" spellCheck={false}
+        placeholder="Paste your API key" className={field} />
+      <ErrorNote message={error} />
+      <button disabled={busy} className={`${goBtn} justify-self-start`}>{busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />} Check and connect</button>
+    </form>
+  );
+};
+
+// ---------------------------------------------------------------------------
 export const AISuiteView: React.FC<{ onNotify: Notify }> = ({ onNotify }) => {
   const { user, isCreator } = useAuth();
-  const [status, setStatus] = useState<{ ai_ready: boolean; price_cents: number; has_growth_pro?: boolean } | null>(null);
+  const [status, setStatus] = useState<{ price_cents: number; providers: Record<string, string>; has_growth_pro?: boolean; ai_account?: AIAccount | null } | null>(null);
+  const [changing, setChanging] = useState(false);
   const [tab, setTab] = useState<Tab>("captions");
   const [buying, setBuying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -243,7 +292,7 @@ export const AISuiteView: React.FC<{ onNotify: Notify }> = ({ onNotify }) => {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
     const res = await fetch("/api/v1/ai/status", { headers: token ? { Authorization: `Bearer ${token}` } : {} }).catch(() => null);
-    setStatus(res && res.ok ? await res.json() : { ai_ready: false, price_cents: 2500, has_growth_pro: false });
+    setStatus(res && res.ok ? await res.json() : { price_cents: 999, providers: {}, has_growth_pro: false, ai_account: null });
   }, []);
   useEffect(() => { load(); }, [load]);
 
@@ -275,7 +324,7 @@ export const AISuiteView: React.FC<{ onNotify: Notify }> = ({ onNotify }) => {
             <div>
               <div className="text-xs font-bold uppercase tracking-wider text-teal-300">Creator add-on</div>
               <div className="mt-1 text-4xl font-black text-white">{money(status.price_cents)}<span className="text-lg text-zinc-400 font-bold">/month</span></div>
-              <p className="mt-1 text-sm text-zinc-400">Cancel anytime. Your 80% on every sale stays the same.</p>
+              <p className="mt-1 text-sm text-zinc-400">Cancel anytime. You connect your own AI account and pay it directly for what you use. Your 80% on every sale stays the same.</p>
             </div>
             {isCreator ? (
               <button onClick={upgrade} disabled={buying} className={goBtn}>{buying ? <Loader2 className="w-4 h-4 animate-spin" /> : <Rocket className="w-4 h-4" />} Get Growth Pro</button>
@@ -314,11 +363,19 @@ export const AISuiteView: React.FC<{ onNotify: Notify }> = ({ onNotify }) => {
   return (
     <div className="max-w-3xl mx-auto px-4 py-6">
       {header}
-      {!status.ai_ready && (
-        <div className="mb-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-400/30 text-amber-100 text-sm">
-          The AI is switching on soon. The tools will start answering as soon as it's connected.
-        </div>
-      )}
+      {(!status.ai_account || changing) ? (
+        <Panel className="p-5 sm:p-6">
+          <ConnectAI providers={status.providers} current={status.ai_account || null} onDone={() => { setChanging(false); load(); onNotify("AI connected", "Growth Pro is ready to use."); }} />
+          {changing && <button onClick={() => setChanging(false)} className="mt-3 text-sm text-zinc-400 underline">Cancel</button>}
+        </Panel>
+      ) : (<>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 p-3 rounded-2xl bg-white/5 border border-white/10 text-sm">
+        <span className="text-zinc-300">Using your {status.providers[status.ai_account.provider] || status.ai_account.provider} account (key ending {status.ai_account.key_hint})</span>
+        <span className="flex gap-2">
+          <button onClick={() => setChanging(true)} className="px-3 py-1.5 rounded-lg bg-white/10 text-white font-bold text-xs">Change</button>
+          <button onClick={async () => { await supabase.rpc("remove_my_ai_key"); load(); }} className="px-3 py-1.5 rounded-lg bg-red-500/20 text-red-200 font-bold text-xs">Disconnect</button>
+        </span>
+      </div>
       <div className="flex flex-wrap gap-2 mb-5">
         {tabs.map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)}
@@ -334,6 +391,7 @@ export const AISuiteView: React.FC<{ onNotify: Notify }> = ({ onNotify }) => {
         {tab === "plan" && <Plan />}
         {tab === "coach" && <Coach />}
       </Panel>
+      </>)}
     </div>
   );
 };
